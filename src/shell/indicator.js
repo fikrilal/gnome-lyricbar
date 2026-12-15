@@ -19,26 +19,40 @@ class LyricBarIndicatorBase extends PanelMenu.Button {
     super._init(0.0, 'LyricBar');
 
     this._preferencesAction = null;
+    this._preferencesClickGesture = null;
+    this._preferencesButtonPressId = null;
 
-    // GNOME Shell 50 toggles the panel menu through an internal
-    // Clutter.ClickGesture action that consumes the press before
-    // `button-press-event` handlers can run. Detach it and own the click so a
-    // single press opens preferences; the indicator menu itself is never used.
-    const builtInClickGesture = Reflect.get(this, '_clickGesture');
-    if (builtInClickGesture) {
-      this.remove_action(builtInClickGesture);
-    }
-
-    this._preferencesClickGesture = new Clutter.ClickGesture();
-    this._preferencesClickGesture.connect('recognize', () => {
-      const action = this._preferencesAction;
-      if (typeof action !== 'function') {
-        return Clutter.EVENT_PROPAGATE;
+    if (typeof Clutter.ClickGesture === 'function') {
+      // GNOME Shell 50 toggles the panel menu through an internal
+      // Clutter.ClickGesture action that consumes the press before
+      // `button-press-event` handlers can run. Detach it and own the click so a
+      // single press opens preferences; the indicator menu itself is never used.
+      const builtInClickGesture = Reflect.get(this, '_clickGesture');
+      if (builtInClickGesture) {
+        this.remove_action(builtInClickGesture);
       }
-      action();
-      return Clutter.EVENT_STOP;
-    });
-    this.add_action(this._preferencesClickGesture);
+
+      this._preferencesClickGesture = new Clutter.ClickGesture();
+      this._preferencesClickGesture.connect('recognize', () => {
+        const action = this._preferencesAction;
+        if (typeof action !== 'function') {
+          return Clutter.EVENT_PROPAGATE;
+        }
+        action();
+        return Clutter.EVENT_STOP;
+      });
+      this.add_action(this._preferencesClickGesture);
+    } else {
+      this._preferencesButtonPressId =
+        this.connect('button-press-event', () => {
+          const action = this._preferencesAction;
+          if (typeof action !== 'function') {
+            return Clutter.EVENT_PROPAGATE;
+          }
+          action();
+          return Clutter.EVENT_STOP;
+        }) ?? null;
+    }
 
     this._lyricBarBox = new St.BoxLayout({
       style_class: 'panel-status-indicators-box lyricbar-container',
@@ -92,6 +106,10 @@ class LyricBarIndicatorBase extends PanelMenu.Button {
 
   /** @override */
   destroy() {
+    if (typeof this._preferencesButtonPressId === 'number') {
+      this.disconnect(this._preferencesButtonPressId);
+      this._preferencesButtonPressId = null;
+    }
     this._preferencesClickGesture = null;
     this._lyricBarLabel = null;
     this._lyricBarBin = null;

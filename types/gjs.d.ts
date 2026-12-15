@@ -13,7 +13,7 @@ declare module 'gi://Clutter' {
     };
     EVENT_PROPAGATE: boolean;
     EVENT_STOP: boolean;
-    ClickGesture: new () => {
+    ClickGesture?: new () => {
       connect(signal: string, callback: (...args: any[]) => any): number;
     };
   };
